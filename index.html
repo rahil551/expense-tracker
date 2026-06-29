@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Expense Tracker</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/tabler-icons/3.2.0/webfont/tabler-icons.min.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+  <style>
+    :root {
+      --bg: #f5f5f3; --surface: #ffffff; --surface-2: #f9f9f8;
+      --border: rgba(0,0,0,0.08); --border-s: rgba(0,0,0,0.14);
+      --text: #0b0b0b; --text-2: #52514e; --text-m: #898781;
+      --accent: #2a78d6; --radius: 8px;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #111110; --surface: #1a1a19; --surface-2: #222221;
+        --border: rgba(255,255,255,0.08); --border-s: rgba(255,255,255,0.14);
+        --text: #ffffff; --text-2: #c3c2b7; --text-m: #898781;
+      }
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+    header { background: var(--surface); border-bottom: 0.5px solid var(--border); padding: 1rem 2rem; display: flex; align-items: center; justify-content: space-between; }
+    header h1 { font-size: 18px; font-weight: 500; display: flex; align-items: center; gap: 8px; }
+    .api-badge { font-size: 11px; padding: 2px 8px; border-radius: 4px; background: #1baf7a22; color: #1baf7a; }
+    .api-badge.error { background: #e3494822; color: #e34948; }
+    main { max-width: 1100px; margin: 0 auto; padding: 2rem 1.5rem; }
+    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 1.5rem; }
+    .metric { background: var(--surface); border: 0.5px solid var(--border); border-radius: var(--radius); padding: 1rem 1.25rem; }
+    .metric-label { font-size: 12px; color: var(--text-m); margin-bottom: 6px; }
+    .metric-value { font-size: 24px; font-weight: 500; }
+    .add-form { background: var(--surface); border: 0.5px solid var(--border); border-radius: 12px; padding: 1.25rem; margin-bottom: 1.5rem; }
+    .add-form h2 { font-size: 13px; font-weight: 500; color: var(--text-2); margin-bottom: 12px; text-transform: uppercase; letter-spacing: 0.05em; }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 10px; align-items: end; }
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field label { font-size: 13px; color: var(--text-2); }
+    input, select { height: 36px; border-radius: var(--radius); border: 0.5px solid var(--border-s); background: var(--surface-2); color: var(--text); padding: 0 10px; font-size: 14px; width: 100%; }
+    input:focus, select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(42,120,214,0.15); }
+    .add-btn { height: 36px; padding: 0 18px; border-radius: var(--radius); border: none; background: var(--accent); color: #fff; font-size: 14px; cursor: pointer; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+    .add-btn:hover { opacity: 0.9; }
+    .add-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .charts { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 1.5rem; }
+    .card { background: var(--surface); border: 0.5px solid var(--border); border-radius: 12px; padding: 1.25rem; }
+    .card-title { font-size: 13px; font-weight: 500; color: var(--text-2); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 12px; }
+    .legend { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; }
+    .leg-item { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--text-2); }
+    .leg-dot { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+    .table-wrap { background: var(--surface); border: 0.5px solid var(--border); border-radius: 12px; overflow: hidden; }
+    .table-header { display: flex; align-items: center; justify-content: space-between; padding: 1rem 1.25rem; border-bottom: 0.5px solid var(--border); }
+    .table-header h2 { font-size: 13px; font-weight: 500; color: var(--text-2); text-transform: uppercase; letter-spacing: 0.05em; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th { padding: 10px 14px; text-align: left; font-size: 12px; font-weight: 500; color: var(--text-m); }
+    td { padding: 10px 14px; border-top: 0.5px solid var(--border); }
+    .cat-pill { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 500; }
+    .del-btn { background: none; border: none; cursor: pointer; color: var(--text-m); font-size: 15px; padding: 4px; border-radius: 4px; }
+    .del-btn:hover { color: #e34948; background: #e3494811; }
+    .empty { text-align: center; padding: 3rem; color: var(--text-m); font-size: 14px; }
+    .filter-row { display: flex; gap: 8px; align-items: center; }
+    .filter-row select { width: auto; min-width: 130px; }
+    .toast { position: fixed; bottom: 24px; right: 24px; background: #1baf7a; color: #fff; padding: 10px 18px; border-radius: 8px; font-size: 14px; opacity: 0; transition: opacity 0.3s; pointer-events: none; z-index: 999; }
+    .toast.show { opacity: 1; }
+    @media (max-width: 640px) { .form-row { grid-template-columns: 1fr; } .charts { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1><i class="ti ti-wallet" aria-hidden="true"></i> Expense Tracker</h1>
+  <span class="api-badge" id="api-status">Connecting…</span>
+</header>
+
+<main>
+  <div class="grid-4">
+    <div class="metric"><div class="metric-label">Total spent</div><div class="metric-value" id="m-total">—</div></div>
+    <div class="metric"><div class="metric-label">This month</div><div class="metric-value" id="m-month">—</div></div>
+    <div class="metric"><div class="metric-label">Transactions</div><div class="metric-value" id="m-count">—</div></div>
+    <div class="metric"><div class="metric-label">Top category</div><div class="metric-value" id="m-top" style="font-size:16px">—</div></div>
+  </div>
+
+  <div class="add-form">
+    <h2>Add expense</h2>
+    <div class="form-row">
+      <div class="field"><label>Title</label><input type="text" id="inp-title" placeholder="e.g. Lunch at Swiggy" /></div>
+      <div class="field"><label>Amount (₹)</label><input type="number" id="inp-amount" placeholder="0" min="0" /></div>
+      <div class="field">
+        <label>Category</label>
+        <select id="inp-cat">
+          <option>Food</option><option>Transport</option><option>Shopping</option>
+          <option>Bills</option><option>Entertainment</option><option>Health</option><option>Other</option>
+        </select>
+      </div>
+      <button class="add-btn" id="add-btn" onclick="addExpense()"><i class="ti ti-plus" aria-hidden="true"></i> Add</button>
+    </div>
+  </div>
+
+  <div class="charts">
+    <div class="card">
+      <div class="card-title">By category</div>
+      <div class="legend" id="cat-legend"></div>
+      <div style="position:relative;height:200px"><canvas id="cat-chart" role="img" aria-label="Spending by category"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Daily trend (last 30 days)</div>
+      <div style="position:relative;height:220px"><canvas id="trend-chart" role="img" aria-label="Daily spending trend"></canvas></div>
+    </div>
+  </div>
+
+  <div class="table-wrap">
+    <div class="table-header">
+      <h2>Expenses</h2>
+      <div class="filter-row">
+        <select id="filter-cat" onchange="loadExpenses()">
+          <option value="">All categories</option>
+          <option>Food</option><option>Transport</option><option>Shopping</option>
+          <option>Bills</option><option>Entertainment</option><option>Health</option><option>Other</option>
+        </select>
+      </div>
+    </div>
+    <table>
+      <thead><tr><th>Title</th><th>Category</th><th>Date</th><th style="text-align:right">Amount</th><th></th></tr></thead>
+      <tbody id="exp-table"><tr><td colspan="5" class="empty">Loading…</td></tr></tbody>
+    </table>
+  </div>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  // ── Config ─────────────────────────────────────────────────────────────────
+  // Change this to your server URL when deployed
+  const API = "http://localhost:3000";
+
+  const CAT_COLORS = {
+    Food: '#2a78d6', Transport: '#1baf7a', Shopping: '#eda100',
+    Bills: '#4a3aa7', Entertainment: '#e34948', Health: '#199e70', Other: '#898781'
+  };
+
+  let catChart, trendChart;
+
+  function fmt(n) { return '₹' + Number(n).toLocaleString('en-IN'); }
+
+  function showToast(msg, isError = false) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.style.background = isError ? '#e34948' : '#1baf7a';
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 2500);
+  }
+
+  async function api(path, opts = {}) {
+    const r = await fetch(API + path, { headers: { 'Content-Type': 'application/json' }, ...opts });
+    if (!r.ok) throw new Error(await r.text());
+    return r.json();
+  }
+
+  async function checkApi() {
+    try {
+      await api('/expenses?limit=1');
+      document.getElementById('api-status').textContent = 'Connected';
+      document.getElementById('api-status').className = 'api-badge';
+    } catch {
+      document.getElementById('api-status').textContent = 'API offline';
+      document.getElementById('api-status').className = 'api-badge error';
+    }
+  }
+
+  async function loadSummary() {
+    try {
+      const d = await api('/expenses/summary');
+      document.getElementById('m-total').textContent  = fmt(d.total);
+      document.getElementById('m-month').textContent  = fmt(d.month_total);
+      document.getElementById('m-count').textContent  = d.count;
+      const top = Object.entries(d.by_category).sort((a,b)=>b[1]-a[1])[0];
+      document.getElementById('m-top').textContent = top ? top[0] : '—';
+
+      // Category doughnut
+      const cats = Object.keys(d.by_category);
+      const vals = cats.map(c => d.by_category[c]);
+      const cols = cats.map(c => CAT_COLORS[c] || '#898781');
+      document.getElementById('cat-legend').innerHTML =
+        cats.map((c,i) => `<span class="leg-item"><span class="leg-dot" style="background:${cols[i]}"></span>${c}</span>`).join('');
+      if (catChart) catChart.destroy();
+      catChart = new Chart(document.getElementById('cat-chart'), {
+        type: 'doughnut',
+        data: { labels: cats, datasets: [{ data: vals, backgroundColor: cols, borderWidth: 2, borderColor: 'transparent' }] },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => ' ' + fmt(ctx.parsed) } } } }
+      });
+    } catch(e) { console.error(e); }
+  }
+
+  async function loadDaily() {
+    try {
+      const rows = await api('/expenses/daily');
+      const labels = rows.map(r => { const d = new Date(r.date); return d.toLocaleDateString('en-IN', { day:'2-digit', month:'short' }); });
+      const data   = rows.map(r => r.total);
+      if (trendChart) trendChart.destroy();
+      trendChart = new Chart(document.getElementById('trend-chart'), {
+        type: 'bar',
+        data: { labels, datasets: [{ data, backgroundColor: '#2a78d633', borderColor: '#2a78d6', borderWidth: 1.5, borderRadius: 4 }] },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => fmt(ctx.parsed.y) } } },
+          scales: {
+            x: { grid: { display: false }, ticks: { color: '#898781', font: { size: 10 }, maxTicksLimit: 10 } },
+            y: { grid: { color: 'rgba(128,128,128,0.1)' }, ticks: { color: '#898781', font: { size: 11 }, callback: v => '₹' + v } }
+          }
+        }
+      });
+    } catch(e) { console.error(e); }
+  }
+
+  async function loadExpenses() {
+    const cat = document.getElementById('filter-cat').value;
+    const url = '/expenses?limit=50' + (cat ? '&category=' + encodeURIComponent(cat) : '');
+    try {
+      const exps = await api(url);
+      const tbody = document.getElementById('exp-table');
+      if (!exps.length) {
+        tbody.innerHTML = '<tr><td colspan="5" class="empty">No expenses yet. Add one above or message the Telegram bot.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = exps.map(e => {
+        const col = CAT_COLORS[e.category] || '#898781';
+        const ds  = new Date(e.created_at).toLocaleDateString('en-IN', { day:'2-digit', month:'short', year:'2-digit' });
+        return `<tr>
+          <td style="font-weight:500">${e.title}</td>
+          <td><span class="cat-pill" style="background:${col}22;color:${col}">${e.category}</span></td>
+          <td style="color:var(--text-m);font-size:13px">${ds}</td>
+          <td style="text-align:right;font-weight:500">${fmt(e.amount)}</td>
+          <td><button class="del-btn" onclick="deleteExpense(${e.id})" aria-label="Delete"><i class="ti ti-trash"></i></button></td>
+        </tr>`;
+      }).join('');
+    } catch(e) { console.error(e); }
+  }
+
+  async function addExpense() {
+    const title  = document.getElementById('inp-title').value.trim();
+    const amount = parseFloat(document.getElementById('inp-amount').value);
+    const cat    = document.getElementById('inp-cat').value;
+    if (!title || !amount || amount <= 0) { showToast('Enter a valid title and amount', true); return; }
+    const btn = document.getElementById('add-btn');
+    btn.disabled = true;
+    try {
+      await api('/expenses', { method: 'POST', body: JSON.stringify({ title, amount, category: cat }) });
+      document.getElementById('inp-title').value  = '';
+      document.getElementById('inp-amount').value = '';
+      showToast('Expense added!');
+      refresh();
+    } catch(e) { showToast('Failed: ' + e.message, true); }
+    btn.disabled = false;
+  }
+
+  async function deleteExpense(id) {
+    if (!confirm('Delete this expense?')) return;
+    try {
+      await api('/expenses/' + id, { method: 'DELETE' });
+      showToast('Deleted');
+      refresh();
+    } catch(e) { showToast('Failed to delete', true); }
+  }
+
+  function refresh() {
+    loadSummary();
+    loadDaily();
+    loadExpenses();
+  }
+
+  // Enter key on inputs
+  ['inp-title','inp-amount'].forEach(id => {
+    document.getElementById(id).addEventListener('keydown', e => { if (e.key === 'Enter') addExpense(); });
+  });
+
+  // Auto-refresh every 30s (picks up new expenses from Telegram bot)
+  setInterval(refresh, 30000);
+
+  checkApi();
+  refresh();
+</script>
+</body>
+</html>
